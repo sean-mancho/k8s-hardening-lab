@@ -76,12 +76,14 @@ locals {
     control_plane_health = { sg = local.control_plane, peer = local.worker, proto = "tcp", port = 4240, desc = "Cilium health" }
     control_plane_hubble = { sg = local.control_plane, peer = local.worker, proto = "tcp", port = 4244, desc = "Hubble" }
     control_plane_icmp   = { sg = local.control_plane, peer = local.worker, proto = "icmp", port = -1, desc = "Cilium health ping" }
+    control_plane_wg     = { sg = local.control_plane, peer = local.worker, proto = "udp", port = 51871, desc = "Cilium WireGuard (Post 8)" }
     worker_ssh           = { sg = local.worker, peer = local.control_plane, proto = "tcp", port = 22, desc = "SSH from control plane (ProxyJump)" }
     worker_kubelet       = { sg = local.worker, peer = local.control_plane, proto = "tcp", port = 10250, desc = "kubelet API" }
     worker_vxlan         = { sg = local.worker, peer = local.control_plane, proto = "udp", port = 8472, desc = "Cilium VXLAN" }
     worker_health        = { sg = local.worker, peer = local.control_plane, proto = "tcp", port = 4240, desc = "Cilium health" }
     worker_hubble        = { sg = local.worker, peer = local.control_plane, proto = "tcp", port = 4244, desc = "Hubble" }
     worker_icmp          = { sg = local.worker, peer = local.control_plane, proto = "icmp", port = -1, desc = "Cilium health ping" }
+    worker_wg            = { sg = local.worker, peer = local.control_plane, proto = "udp", port = 51871, desc = "Cilium WireGuard (Post 8)" }
   }
 }
 

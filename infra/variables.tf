@@ -16,7 +16,7 @@ variable "my_ip_cidr" {
 }
 
 variable "k8s_minor" {
-  description = "Kubernetes minor version to install, matching the CKS exam (v1.35 as of Nov 2026; see the LF exam FAQ). Post 4 upgrades the cluster past it with kubeadm"
+  description = "Kubernetes minor version a fresh build installs (1.35 from Post 1). Post 4 upgrades the cluster past it with kubeadm"
   type        = string
   default     = "1.35"
 

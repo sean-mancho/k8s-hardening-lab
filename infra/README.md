@@ -103,7 +103,7 @@ Both should print `status: done`, about 3 minutes after launch. `status: error` 
 
 ## 3. Initialize the control plane
 
-On `k8s-control-plane` (`lab.sh ssh control-plane`), write the kubeadm config file. The guide prefers a config file to flags, and later posts (audit logging, encryption at rest) add to this one:
+On `k8s-control-plane` (`lab.sh ssh control-plane`), write the kubeadm config file. The guide prefers a config file to flags. Keep it for reference: later posts change the API server through their `on-node.sh` ([`manifests/README.md`](../manifests/README.md)), not by editing this file:
 
 ```bash
 cat > kubeadm-config.yaml <<'EOF'
@@ -254,7 +254,7 @@ Each instance has its own security group, and together they allow exactly these 
 |---|---|
 | Laptop → edge | 22/tcp, from your IP `/32` only |
 | Edge → control plane | 22/tcp |
-| Control plane → worker | 22/tcp (the SSH hop), 10250/tcp (kubelet), Cilium (8472/udp VXLAN, 4240/tcp + ICMP health, 4244/tcp Hubble), NodePorts (30000–32767/tcp) |
+| Control plane → worker | 22/tcp (the SSH hop), 10250/tcp (kubelet), Cilium (8472/udp VXLAN, 4240/tcp + ICMP health, 4244/tcp Hubble, 51871/udp WireGuard for Post 8), NodePorts (30000–32767/tcp) |
 | Worker → control plane | 6443/tcp (API server), Cilium (same ports), NodePorts |
 | Edge → worker | Nothing |
 | Nodes → edge | Everything (the NAT path), routed on to the internet |
