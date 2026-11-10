@@ -89,8 +89,16 @@ lab_delete() {
   lab_key
   close_ssh_masters
   pin_region
-  # my_ip_cidr is required, but a destroy ignores its value: any valid /32 will do
-  tf destroy -var="my_ip_cidr=192.0.2.1/32" -var="ssh_public_key_path=${KEY}.pub"
+  # my_ip_cidr and the key are required, but a destroy ignores their values: any valid /32 will do,
+  # and a throwaway key stands in when the lab key is gone, so a lost key never blocks a delete
+  local pub="${KEY}.pub" tmp=""
+  if [ ! -f "$pub" ]; then
+    tmp=$(mktemp -d)
+    ssh-keygen -q -t ed25519 -N '' -f "$tmp/key"
+    pub="$tmp/key.pub"
+  fi
+  tf destroy -var="my_ip_cidr=192.0.2.1/32" -var="ssh_public_key_path=$pub"
+  [ -z "$tmp" ] || rm -rf "$tmp"
   rm -f "$SSH_CFG" "$INFRA_DIR/known_hosts" "$INFRA_DIR/.rebuilt"
   echo "Lab deleted. The lab key stays in $KEY for the next build."
 }
