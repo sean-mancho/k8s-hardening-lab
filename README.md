@@ -1,13 +1,13 @@
 # Hardening Kubernetes from Scratch
 
 A hands-on study guide for the CKS (Certified Kubernetes Security Specialist), built on a real cluster.
-If you're preparing for the exam, this series walks through each domain the way I wish I'd had it: one
+If you're studying the CKS curriculum, this series walks through each domain the way I wish I'd had it: one
 topic per post, hands-on in a private two-node kubeadm lab on AWS, with the commands, YAML and checks
 you can run yourself.
 
 Every post covers two things:
 
-- **For the exam:** what the CKS expects, how to do it quickly, and how to verify it worked.
+- **The concept:** what the control does, which curriculum domain it falls under, and how to verify it worked.
 - **In practice:** how the same control is rolled out, tested and maintained on a real cluster.
 
 The lab is in `infra/` (Post 1), and each later post adds its manifests, so you can follow along, break
@@ -127,7 +127,6 @@ Step-by-step build and cluster bootstrap: [`infra/README.md`](infra/README.md). 
 The repo fills in as the series goes:
 
 ```text
-posts/       article sources (dev.to markdown)
 infra/       OpenTofu code and lab scripts
 manifests/   each post's YAML and policies (from Post 2)
 runbooks/    one runbook per post's ops task
@@ -139,4 +138,4 @@ How each post's folder is laid out and applied: [`manifests/README.md`](manifest
 
 ## License
 
-Code is MIT-licensed (see [LICENSE](LICENSE)). Article text in `posts/` © Sean Mancho.
+Code is MIT-licensed (see [LICENSE](LICENSE)). The articles on dev.to are © Sean Mancho.

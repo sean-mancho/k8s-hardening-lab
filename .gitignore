@@ -27,9 +27,9 @@ kubeconfig*
 admin.conf
 .env
 
-# Draft exports and derived files (posts/ markdown is the source)
+# Draft exports. Article drafts live outside the repo (dev.to is the published copy)
 *.pdf
-posts/*-linkedin.md
+posts/
 
 # OS / editors
 .DS_Store

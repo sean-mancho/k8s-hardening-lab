@@ -1,6 +1,6 @@
 # Lab: build, use and tear down
 
-The private two-node kubeadm lab from [Post 1](../posts/01-private-k8s-lab-on-aws.md), which explains the
+The private two-node kubeadm lab from [Post 1](https://dev.to/seanmancho/building-a-private-kubernetes-lab-on-aws-15kc), which explains the
 design. This page is the how-to. Run every command from the repo root.
 
 **Prerequisites:** an AWS account, AWS CLI v2 with credentials configured (the lab uses `us-east-1`; set `TF_VAR_region` to change it), OpenTofu ≥ 1.6 (the scripts call `tofu`; the `.tf` files also work with Terraform ≥ 1.5, whose `init` adds its own registry's hashes to `.terraform.lock.hcl`), OpenSSH (`ssh`, `ssh-keygen`) and `curl` (all preinstalled on macOS). The credentials need to manage EC2: everything the lab creates (instances, VPC networking, security groups, key pair) is an EC2 API, so `ec2:*` in the region, or the AWS managed policy `AmazonEC2FullAccess`, is enough. You don't need an existing SSH key: the lab creates its own. To use a different key, set `LAB_SSH_KEY=/absolute/path/to/key` before the first `lab-start.sh` (use an absolute path: the [rebuild commands](#rebuild-one-instance) run `tofu` from `infra/`): keep it set for every later command, `delete` included, because changing the key replaces all three instances, which wipes the cluster. Set `TF_VAR_region` before the first `start`: once the lab exists, `start` and `delete` use the region in the state, so to move a lab, delete it first. Keep it set in later shells anyway, because with no state to read (a lost state file) the scripts look only in that region or `us-east-1`, and can miss a lab that's still billing.
@@ -271,7 +271,7 @@ The edge masquerades the whole VPC CIDR and doesn't filter what it forwards, so 
 | Worker | `t3a.medium` | Same, so workloads and security tooling fit comfortably |
 | Edge (bastion + NAT) | `t3a.nano` | Only forwards SSH and packets |
 
-- **x86_64**, so image tags and tools behave as they do in the CKS exam environment.
+- **x86_64**, so every image tag and tool download in the series works without an ARM build.
 - **CPU credits:** standard on the nodes (no surprise credit bill; a long session can be throttled), unlimited on the edge (in standard mode a T3a starts with no credits, which made the edge's first boot take minutes; a box that only forwards packets stays well below its baseline).
 - **Encrypted gp3 root volumes:** 20 GB per node, 8 GB for the edge.
 - **IMDSv2 required with hop limit 1** on every instance.
