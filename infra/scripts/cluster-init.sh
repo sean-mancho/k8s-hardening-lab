@@ -19,14 +19,17 @@ CILIUM_VERSION=1.20.4
 # VPC (10.0.0.0/16) or the Service range (kubeadm's default 10.96.0.0/12)
 POD_CIDR=192.168.0.0/16
 
-K8S_VERSION=$(tf output -raw k8s_version) # the patch release node.sh installed
+# The version installed on the node, not tofu's default: ignore_changes keeps node.sh's first-boot
+# version, so a later k8s_patch bump would ask kubeadm init for packages it doesn't have
+K8S_VERSION=$(on "$API_HOST" kubeadm version -o short </dev/null) # e.g. v1.35.9
 CONTROL_PLANE_IP=$(tf output -raw node_hosts | awk -v control_plane="$API_HOST" '$1 == control_plane { print $2 }')
 WORKERS=$(worker_names)
 
 # 1. kubeadm init from a config file. controlPlaneEndpoint is a name (it resolves through
 #    /etc/hosts, written by node.sh), so a second control plane stays possible later; the
 #    guide says a cluster built without one can't be made highly available. The file stays in
-#    ~ on the control plane; later posts (audit logging, encryption at rest) extend it
+#    ~ on the control plane for reference; posts change the API server through on-node.sh
+#    (manifests/README.md), not by editing it
 #
 # kubeadm init writes admin.conf early, before the control plane is up, so the file alone
 # doesn't prove init finished: the API server must answer too. After a start it can take a
@@ -51,7 +54,7 @@ nodeRegistration:
 ---
 apiVersion: kubeadm.k8s.io/v1beta4
 kind: ClusterConfiguration
-kubernetesVersion: v$K8S_VERSION
+kubernetesVersion: $K8S_VERSION
 controlPlaneEndpoint: $API_HOST:6443
 networking:
   podSubnet: $POD_CIDR
@@ -124,6 +127,10 @@ for worker in $WORKERS; do
   echo "Joining $worker..."
   JOIN=$(on "$API_HOST" 'sudo kubeadm token create --ttl 15m --print-join-command')
   on "$worker" 'sudo bash -s' <<< "$JOIN"
+  # Used: delete it rather than leave it valid for the rest of its TTL. By its ID, the part
+  # before the dot, which isn't secret, so the command line is safe
+  TOKEN_ID=$(grep -oE -- '--token [a-z0-9]{6}\.' <<< "$JOIN" | cut -c9-14) || TOKEN_ID=
+  [ -z "$TOKEN_ID" ] || on "$API_HOST" "sudo kubeadm token delete $TOKEN_ID" </dev/null >/dev/null
 done
 
 # 7. Done when Cilium is healthy on every node and every node is Ready

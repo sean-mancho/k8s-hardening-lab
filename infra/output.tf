@@ -15,7 +15,7 @@ output "instance_ids" {
 }
 
 output "k8s_version" {
-  description = "Kubernetes version a fresh build installs; cluster-init.sh passes it to kubeadm init"
+  description = "Kubernetes version a fresh build installs (cluster-init.sh reads the installed one from kubeadm)"
   value       = "${var.k8s_minor}.${var.k8s_patch}"
 }
 
