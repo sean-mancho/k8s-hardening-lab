@@ -7,7 +7,7 @@ All notable changes to the lab, one section per post tag (`epNN`). The format is
 
 ### Added
 
-- `manifests/02-cis-baseline/`: kube-bench v0.16.0 Jobs (image pinned by digest, `--benchmark cis-1.12`)
+- `manifests/02-cis-baseline/`: kube-bench v0.17.0 Jobs (image pinned by digest, `--benchmark cis-2.0`)
   for the control plane and a worker, with no service account token; `on-node.sh` checks `kubeadm`,
   `kubelet` and `kubectl` against the SHA-512 hashes on dl.k8s.io; `verify.sh` passes when both scans
   finish with a summary (FAILs are expected in a baseline)

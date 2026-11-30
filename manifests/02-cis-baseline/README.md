@@ -4,9 +4,10 @@ Post 2, *Scoring a Fresh Cluster with kube-bench*: a baseline score against the 
 Benchmark, and a check of the installed Kubernetes binaries. **Changes nothing on the cluster** apart
 from adding the `kube-bench` namespace and its two Jobs.
 
-**Needs:** a kubeadm cluster (`ep01`). **Pinned:** kube-bench v0.16.0 (image by digest),
-`--benchmark cis-1.12`. kube-bench 0.16.0 has no benchmark mapped to Kubernetes 1.35 yet, so this is
-the newest one it ships. The capstone (Post 11) reruns the same pin, so the scores stay comparable.
+**Needs:** a kubeadm cluster (`ep01`). **Pinned:** kube-bench v0.17.0 (image by digest),
+`--benchmark cis-2.0`, the benchmark kube-bench maps to Kubernetes 1.34 and 1.35. It's set explicitly
+rather than detected, so the capstone (Post 11) can rerun the same pin after the upgrade to 1.36 and
+the scores stay comparable.
 
 | File | What it does |
 |---|---|
@@ -18,10 +19,10 @@ the newest one it ships. The capstone (Post 11) reruns the same pin, so the scor
 
 Section 5 (`policies`) reads cluster objects through the API, so the Jobs leave it out and need no
 service account token. Run it with the kube-bench binary on the control plane instead, from the
-unpacked v0.16.0 release (download and checksum steps in the post):
+unpacked v0.17.0 release (download and checksum steps in the post):
 
 ```bash
-sudo KUBECONFIG=/etc/kubernetes/admin.conf ./kube-bench run --targets policies --benchmark cis-1.12 --config-dir ./cfg
+sudo KUBECONFIG=/etc/kubernetes/admin.conf ./kube-bench run --targets policies --benchmark cis-2.0 --config-dir ./cfg
 ```
 
 ## Run

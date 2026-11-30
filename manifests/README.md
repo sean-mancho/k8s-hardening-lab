@@ -11,7 +11,7 @@ The folders work on **any kubeadm cluster**, not just this lab: the scripts insi
 
 | Post | Folder | What it changes |
 |---|---|---|
-| 2 | [`02-cis-baseline/`](02-cis-baseline/) | kube-bench Jobs (pinned to `cis-1.12`) and a checksum check of the Kubernetes binaries |
+| 2 | [`02-cis-baseline/`](02-cis-baseline/) | kube-bench Jobs (pinned to `cis-2.0`) and a checksum check of the Kubernetes binaries |
 | 3 | `03-rbac/` | Roles, bindings, a CI ServiceAccount (arrives with Post 3) |
 | 4 | — | An upgrade, not manifests: `runbooks/04-kubeadm-upgrade.md` (arrives with Post 4) |
 | 5 | `05-netpol/` | Default-deny and egress NetworkPolicies, Ingress with TLS, metadata endpoint block |
