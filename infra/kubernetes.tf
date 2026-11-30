@@ -42,6 +42,8 @@ resource "aws_instance" "node" {
   vpc_security_group_ids = [each.value.sg]
   user_data              = local.node_user_data[each.key]
 
+  # Standard: these are the larger instances, so no surplus-credit charges. Unlike the edge, their
+  # first boot and kubeadm init are fast enough without unlimited
   credit_specification { cpu_credits = "standard" }
   # Hop limit 1: IMDS answers the node itself, not ordinary pods; hostNetwork pods still reach it (Post 5)
   metadata_options {
@@ -56,11 +58,7 @@ resource "aws_instance" "node" {
   }
 
   # New Ubuntu images and k8s_minor changes must not replace nodes; upgrades go through kubeadm (Post 4).
-  # To apply an edited node.sh, rebuild a node (infra/README.md, "Rebuild one instance"). Run
-  # from the repo root; with LAB_SSH_KEY set, also pass
-  # -var="ssh_public_key_path=$LAB_SSH_KEY.pub" or every instance is replaced:
-  #   tofu -chdir=infra apply -replace='aws_instance.node["k8s-worker"]' \
-  #     -var="my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"
+  # To apply an edited node.sh, rebuild the node: infra/README.md, "Rebuild one instance"
   lifecycle {
     ignore_changes = [ami, user_data]
   }
@@ -84,6 +82,6 @@ locals {
 check "boot_scripts_applied" {
   assert {
     condition     = length(local.stale_boot_scripts) == 0
-    error_message = "Changed after these instances were built, so not applied: ${join(", ", local.stale_boot_scripts)}. To apply, rebuild with -replace (comments in edge.tf and kubernetes.tf)."
+    error_message = "Changed after these instances were built, so not applied: ${join(", ", local.stale_boot_scripts)}. To apply, rebuild that instance: infra/README.md, \"Rebuild one instance\"."
   }
 }
