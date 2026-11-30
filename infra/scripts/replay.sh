@@ -15,6 +15,8 @@ source "$DIR/lib.sh"
 require tofu aws ssh ssh-add
 
 REPO_URL="${LAB_REPO_URL:-https://github.com/sean-mancho/k8s-hardening-lab.git}"
+# Checked like REF below: ssh joins the arguments into one string the remote shell parses again
+[[ "$REPO_URL" =~ ^https://[A-Za-z0-9._/:-]+$ ]] || die "LAB_REPO_URL must be an https git URL: $REPO_URL"
 UPTO=100
 REF=main
 if [ $# -gt 0 ]; then

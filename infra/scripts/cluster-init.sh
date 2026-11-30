@@ -23,6 +23,7 @@ POD_CIDR=192.168.0.0/16
 # version, so a later k8s_patch bump would ask kubeadm init for packages it doesn't have
 K8S_VERSION=$(on "$API_HOST" kubeadm version -o short </dev/null) # e.g. v1.35.9
 CONTROL_PLANE_IP=$(tf output -raw node_hosts | awk -v control_plane="$API_HOST" '$1 == control_plane { print $2 }')
+[ -n "$CONTROL_PLANE_IP" ] || die "No IP for $API_HOST in the tofu output node_hosts"
 WORKERS=$(worker_names)
 
 # 1. kubeadm init from a config file. controlPlaneEndpoint is a name (it resolves through
@@ -96,7 +97,7 @@ else
 fi
 
 # 6. Join each worker. The join command carries a bootstrap token (a secret), so it gets a
-#    15-minute TTL and goes to the worker on stdin, never on a command line
+#    15-minute TTL and goes to the worker on stdin, never on the ssh command line
 #    "Joined" needs both sides: the node registered with the API server, and kubelet.conf on the
 #    worker. Registered without kubelet.conf means the worker was rebuilt (-replace) and its old
 #    Node object is stale, so it's deleted and the new instance joins. kubelet.conf without
@@ -126,11 +127,12 @@ for worker in $WORKERS; do
   fi
   echo "Joining $worker..."
   JOIN=$(on "$API_HOST" 'sudo kubeadm token create --ttl 15m --print-join-command')
-  on "$worker" 'sudo bash -s' <<< "$JOIN"
-  # Used: delete it rather than leave it valid for the rest of its TTL. By its ID, the part
-  # before the dot, which isn't secret, so the command line is safe
+  # Once used, or if the join fails, the token is deleted rather than left valid for the rest of
+  # its TTL. By its ID, the part before the dot, which isn't secret, so the command line is safe
   TOKEN_ID=$(grep -oE -- '--token [a-z0-9]{6}\.' <<< "$JOIN" | cut -c9-14) || TOKEN_ID=
-  [ -z "$TOKEN_ID" ] || on "$API_HOST" "sudo kubeadm token delete $TOKEN_ID" </dev/null >/dev/null
+  delete_token() { [ -z "$TOKEN_ID" ] || on "$API_HOST" "sudo kubeadm token delete $TOKEN_ID" </dev/null >/dev/null; }
+  on "$worker" 'sudo bash -s' <<< "$JOIN" || { delete_token; die "kubeadm join failed on $worker"; }
+  delete_token
 done
 
 # 7. Done when Cilium is healthy on every node and every node is Ready
