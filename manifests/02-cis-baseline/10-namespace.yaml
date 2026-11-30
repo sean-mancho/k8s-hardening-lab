@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-bench
+  labels:
+    app.kubernetes.io/part-of: k8s-hardening-lab
+    hardening-lab/post: "02"
+    # kube-bench reads host files and processes (hostPID, hostPath), which only the privileged
+    # Pod Security level allows. Said explicitly, so Post 7's cluster-wide default doesn't block it
+    pod-security.kubernetes.io/enforce: privileged

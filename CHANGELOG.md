@@ -5,6 +5,32 @@ All notable changes to the lab, one section per post tag (`epNN`). The format is
 
 ## [Unreleased]
 
+### Added
+
+- `manifests/02-cis-baseline/`: kube-bench v0.16.0 Jobs (image pinned by digest, `--benchmark cis-1.12`)
+  for the control plane and a worker, with no service account token; `on-node.sh` checks `kubeadm`,
+  `kubelet` and `kubectl` against the SHA-512 hashes on dl.k8s.io; `verify.sh` passes when both scans
+  finish with a summary (FAILs are expected in a baseline)
+
+### Changed
+
+- `cluster-init.sh` passes kubeadm the Kubernetes version installed on the node, not tofu's default, and
+  deletes each join token once the worker has joined, or when the join fails
+- `node.sh` checks the Kubernetes apt repository key against a pinned fingerprint and fails the first
+  boot on a mismatch (applies to new builds; existing nodes show the `boot_scripts_applied` warning)
+- `replay.sh` prints the commit it replays, and accepts only a plain `https://` URL in `LAB_REPO_URL`
+- `lab.sh delete` works when the lab key is gone (a throwaway key stands in, removed even when the
+  destroy is cancelled)
+- `status`, `stop` and `delete` share one "no lab" check and print the same message. When `stop` can't
+  read the lab's outputs (an interrupted build), it lists the tagged instances it found and, at a
+  terminal, asks before stopping them
+- The schedule moves to one post every other Tuesday, with 11 posts: encryption at rest joins WireGuard
+  in Post 8, the two supply chain posts become one (Post 9), audit logs and Falco become one (Post 10),
+  and the capstone is Post 11
+- Node security groups allow Cilium WireGuard (UDP 51871) between the nodes, ready for Post 8
+- `manifests/README.md`: an `on-node.sh` that changes a static pod waits for `/readyz`, and is rerun after a
+  `kubeadm upgrade`, which rewrites the control plane manifests
+
 ## [ep01] - 2026-11-03
 
 ### Added

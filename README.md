@@ -19,27 +19,25 @@ things and try again. Questions and suggestions are welcome as GitHub issues.
 
 ## Posts
 
-New posts go out on Tuesdays (Post 0, the introduction, was a Thursday). Each post's code is tagged `epNN`, so you can check out the lab as it was at
+New posts go out every other Tuesday. Each post's code is tagged `epNN`, so you can check out the lab as it was at
 that post. Titles of upcoming posts may change.
 
 | # | Date | Post | CKS domain | Code |
 |---|---|---|---|---|
 | 0 | 2026-10-22 | [I Passed the CKS. Now I'm Hardening My Own Cluster.](https://dev.to/seanmancho/i-passed-the-cks-now-im-hardening-my-own-cluster-em7) | Overview | — |
 | 1 | 2026-11-03 | [Building a Private Kubernetes Lab on AWS](https://dev.to/seanmancho/building-a-private-kubernetes-lab-on-aws-15kc) | Cluster Setup | `infra/` |
-| 2 | 2026-11-10 | Scoring a Fresh Cluster with kube-bench | Cluster Setup | |
-| 3 | 2026-11-17 | Locking Down API Access | Cluster Hardening | |
-| 4 | 2026-12-01 | Upgrading the Cluster | Cluster Hardening | |
-| 5 | 2026-12-08 | Controlling Network Traffic | Cluster Setup | |
-| 6 | 2026-12-15 | Hardening the Host | System Hardening | |
-| 7 | 2027-01-05 | Hardening Workloads | Minimize Microservice Vulnerabilities | |
-| 8 | 2027-01-12 | Encrypting Pod-to-Pod Traffic | Minimize Microservice Vulnerabilities | |
-| 9 | 2027-01-19 | Supply Chain, Part 1: Building Safer Images | Supply Chain Security | |
-| 10 | 2027-01-26 | Supply Chain, Part 2: Controlling What Runs | Supply Chain Security | |
-| 11 | 2027-02-02 | Audit Logs: Who Did What? | Monitoring, Logging and Runtime Security | |
-| 12 | 2027-02-09 | Runtime Security with Falco | Monitoring, Logging and Runtime Security | |
-| 13 | 2027-02-16 | Capstone: Break In, Get Caught | All | |
+| 2 | 2026-12-08 | Scoring a Fresh Cluster with kube-bench | Cluster Setup | |
+| 3 | 2027-01-05 | Locking Down API Access | Cluster Hardening | |
+| 4 | 2027-01-19 | Upgrading the Cluster | Cluster Hardening | |
+| 5 | 2027-02-02 | Controlling Network Traffic | Cluster Setup | |
+| 6 | 2027-02-16 | Hardening the Host | System Hardening | |
+| 7 | 2027-03-02 | Isolating Workloads | Minimize Microservice Vulnerabilities | |
+| 8 | 2027-03-16 | Encrypting Data at Rest and in Transit | Minimize Microservice Vulnerabilities | |
+| 9 | 2027-03-30 | Supply Chain Security | Supply Chain Security | |
+| 10 | 2027-04-13 | Detection: Audit Logs and Falco | Monitoring, Logging and Runtime Security | |
+| 11 | 2027-04-27 | Capstone: Break In, Get Caught | All | |
 
-Breaks: 2026-11-24 (the week of US Thanksgiving) and 2026-12-22 to 12-29 (holidays).
+Break: 2026-12-22 and 12-29 (holidays).
 
 ## How the series builds on the lab
 
@@ -54,10 +52,11 @@ on purpose. Each post takes one piece, measures it, tightens it and measures aga
 | 4: Upgrading the cluster | Pinned, held packages and containerd 2.x make the 1.35 → 1.36 kubeadm upgrade a clean exercise |
 | 5: Controlling network traffic | Cilium, the cross-AZ node traffic and the metadata service's (IMDS) hop limit of 1 set up NetworkPolicy and metadata protection; the per-port node rules are the AWS-level version of the same idea |
 | 6: Hardening the host | Full Ubuntu 24.04 VMs (not containers, as in kind or minikube) for AppArmor, seccomp, SSH and a smaller attack surface; instances with no IAM role yet, for least-privilege IAM |
-| 7–8: Workloads and pod-to-pod encryption | Pod Security Admission, encryption at rest through the API server's static pod manifest, Cilium WireGuard across AZs |
-| 9–10: Supply chain | Images pulled through the edge, then scanned, signed and admitted |
-| 11–12: Audit logs and Falco | The API server's static pod manifest for audit policy, and real kernels for Falco |
-| 13: Capstone | Post 1's "accepted risks" (edge egress, convenience ports between the nodes, no flow logs, the SSH agent on the control plane, trust-on-first-use host keys) become the attacker's starting points |
+| 7: Isolating workloads | Pod Security Admission, and full VMs that can run gVisor as a sandboxed runtime |
+| 8: Encryption at rest and in transit | Encryption at rest through the API server's static pod manifest, and Cilium WireGuard across AZs |
+| 9: Supply chain | Images pulled through the edge, then scanned and admitted |
+| 10: Detection | The API server's static pod manifest for audit policy, and real kernels for Falco |
+| 11: Capstone | Post 1's "accepted risks" (edge egress, convenience ports between the nodes, no flow logs, the SSH agent on the control plane, trust-on-first-use host keys) become the attacker's starting points |
 
 ## Using the lab
 
