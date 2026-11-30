@@ -9,28 +9,24 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 require tofu aws
 
-# Nothing to stop on a fresh clone or after tofu destroy, unless AWS disagrees (a lost state
-# file). Any other tofu error stops the script. The assignment has its own line because set -e
-# ignores a failing $(...) inside an if test
-TRACKED=$(tracked)
-if [ -z "$TRACKED" ]; then
-  check_no_untracked_lab
-  echo "No lab found (nothing deployed)."
-  exit 0
-fi
+# Nothing to stop on a fresh clone or after tofu destroy, unless AWS disagrees (a lost state file)
+exit_if_no_lab
 
 # A first build that failed partway tracks instances but has no outputs to read them from. They
-# bill all the same, so find them by tag instead of stopping at tofu's error
+# bill all the same, so find them by tag instead of stopping at tofu's error. The tag matches any
+# lab in this account and region, so the IDs are shown first, and confirmed when run at a terminal
 if tf output -raw instance_ids >/dev/null 2>&1; then
   load_lab
 else
-  echo "Can't read the lab's outputs (interrupted build?): stopping instances tagged Project=cks-lab in $LAB_REGION" >&2
   export AWS_REGION=$LAB_REGION
-  FOUND=$(aws ec2 describe-instances \
-    --filters Name=tag:Project,Values=cks-lab Name=instance-state-name,Values=pending,running \
-    --query "Reservations[].Instances[].InstanceId" --output text)
+  FOUND=$(tagged_ids pending,running)
   read -r -a IDS <<< "$FOUND"
   [ "${#IDS[@]}" -gt 0 ] || { echo "No running instances."; exit 0; }
+  echo "Can't read the lab's outputs (interrupted build?). Running instances tagged Project=cks-lab in $LAB_REGION: $FOUND" >&2
+  if [ -t 0 ]; then
+    read -r -p "Stop all of them? [y/N] " ANSWER || ANSWER=
+    [[ "$ANSWER" == [yY]* ]] || { echo "Nothing stopped."; exit 0; }
+  fi
 fi
 close_ssh_masters
 aws ec2 stop-instances --instance-ids "${IDS[@]}" >/dev/null
