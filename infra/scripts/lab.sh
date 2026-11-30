@@ -35,13 +35,7 @@ epoch() {
 
 lab_status() {
   require tofu aws ssh
-  local tracked
-  tracked=$(tracked)
-  if [ -z "$tracked" ]; then
-    check_no_untracked_lab
-    echo "No lab deployed."
-    return
-  fi
+  exit_if_no_lab
   load_lab
 
   # One line per instance; uptime counts from the launch time, which every start resets
@@ -79,18 +73,22 @@ lab_status() {
 # Destroy everything the state tracks. tofu shows the plan and waits for "yes", as with apply
 lab_delete() {
   require tofu aws
-  local tracked
-  tracked=$(tracked)
-  if [ -z "$tracked" ]; then
-    check_no_untracked_lab
-    echo "No lab found (nothing deployed)."
-    return
-  fi
+  exit_if_no_lab
   lab_key
   close_ssh_masters
   pin_region
-  # my_ip_cidr is required, but a destroy ignores its value: any valid /32 will do
-  tf destroy -var="my_ip_cidr=192.0.2.1/32" -var="ssh_public_key_path=${KEY}.pub"
+  # my_ip_cidr and the key are required, but a destroy ignores their values: any valid /32 will do,
+  # and a throwaway key stands in when the lab key is gone, so a lost key never blocks a delete
+  local pub="${KEY}.pub" tmp
+  if [ ! -f "$pub" ]; then
+    tmp=$(mktemp -d)
+    # Expanded now on purpose: tmp is local, gone by the time the script exits.
+    # shellcheck disable=SC2064 # Runs when the destroy fails or you answer no, too
+    trap "rm -rf '$tmp'" EXIT
+    ssh-keygen -q -t ed25519 -N '' -f "$tmp/key"
+    pub="$tmp/key.pub"
+  fi
+  tf destroy -var="my_ip_cidr=192.0.2.1/32" -var="ssh_public_key_path=$pub"
   rm -f "$SSH_CFG" "$INFRA_DIR/known_hosts" "$INFRA_DIR/.rebuilt"
   echo "Lab deleted. The lab key stays in $KEY for the next build."
 }

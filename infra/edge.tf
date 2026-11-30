@@ -25,11 +25,7 @@ resource "aws_instance" "edge" {
     encrypted   = true
   }
 
-  # To apply an edited nat.sh, rebuild the edge (infra/README.md, "Rebuild one instance"). Run
-  # from the repo root; with LAB_SSH_KEY set, also pass
-  # -var="ssh_public_key_path=$LAB_SSH_KEY.pub" or every instance is replaced:
-  #   tofu -chdir=infra apply -replace=aws_instance.edge \
-  #     -var="my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"
+  # To apply an edited nat.sh, rebuild the edge: infra/README.md, "Rebuild one instance"
   lifecycle {
     ignore_changes = [ami, user_data]
   }

@@ -4,6 +4,7 @@
 
 INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SSH_CFG="$INFRA_DIR/ssh_config" # written by lab-start.sh
+# shellcheck disable=SC2034 # used by the scripts that source this file
 TRIES=24                        # 5 s apart: how long ssh retries wait for a booting instance
 
 # The control plane (kubernetes.tf): the lab's admin host, like the jumpbox in Kubernetes the Hard
@@ -34,6 +35,7 @@ require() {
 lab_key() {
   KEY="${LAB_SSH_KEY:-$HOME/.ssh/k8s-hardening-lab_ed25519}"
   KEY="${KEY/#\~/$HOME}"
+  # shellcheck disable=SC2174 # only the key's own directory needs 700
   mkdir -p -m 700 "$(dirname "$KEY")"
   KEY="$(cd "$(dirname "$KEY")" && pwd)/$(basename "$KEY")"
 }
@@ -42,6 +44,7 @@ lab_key() {
 # be in a running agent. Loads it if it isn't (asks for its passphrase once)
 agent_has_lab_key() {
   lab_key
+  # shellcheck disable=SC2016 # a command for you to run, printed as is
   [ -n "${SSH_AUTH_SOCK:-}" ] ||
     die "No ssh-agent running, so the control plane can't reach the worker." 'Start one: eval "$(ssh-agent)"'
   local fingerprint
@@ -95,17 +98,35 @@ tracked() {
   tf state list
 }
 
+# tagged_ids STATE[,STATE...]: instances tagged Project=cks-lab in LAB_REGION, space-separated.
+# Finds lab instances without the state: any clone's lab in this account and region
+tagged_ids() {
+  local ids
+  ids=$(aws ec2 describe-instances --region "$LAB_REGION" \
+    --filters Name=tag:Project,Values=cks-lab Name=instance-state-name,Values="$1" \
+    --query "Reservations[].Instances[].InstanceId" --output text)
+  echo "${ids//$'\t'/ }"
+}
+
 # Stop if AWS has lab instances the local state doesn't track. A lost or moved terraform.tfstate
 # must not hide a lab that's still billing, or build a second lab next to it
 check_no_untracked_lab() {
   local found
-  found=$(aws ec2 describe-instances --region "$LAB_REGION" \
-    --filters Name=tag:Project,Values=cks-lab Name=instance-state-name,Values=pending,running,stopping,stopped \
-    --query "Reservations[].Instances[].InstanceId" --output text)
+  found=$(tagged_ids pending,running,stopping,stopped)
   [ -z "$found" ] || die \
-    "The local state tracks no lab, but AWS has instances tagged Project=cks-lab: ${found//$'\t'/ }" \
+    "The local state tracks no lab, but AWS has instances tagged Project=cks-lab in $LAB_REGION: $found" \
     "Restore infra/terraform.tfstate (or run from the clone that has it)." \
     "If that lab is abandoned, terminating the instances isn't enough: also delete the VPC cks-lab-vpc and the cks-lab-... key pair."
+}
+
+# exit_if_no_lab: exit (successfully) when the state tracks no lab and AWS has none either
+exit_if_no_lab() {
+  local found
+  found=$(tracked) # own line: set -e ignores a failing $(...) in a test
+  [ -z "$found" ] || return 0
+  check_no_untracked_lab
+  echo "No lab found (nothing deployed)."
+  exit 0
 }
 
 # --- Running commands on the instances ---
@@ -133,6 +154,7 @@ on_test() {
 close_ssh_masters() {
   [ -f "$SSH_CFG" ] || return 0
   local host
+  # shellcheck disable=SC2013 # host names have no spaces
   for host in $(awk '$1 == "Host" && $2 != "k8s-*" { print $2 }' "$SSH_CFG" | sort -u); do
     ssh -F "$SSH_CFG" -O exit "$host" 2>/dev/null || true
   done

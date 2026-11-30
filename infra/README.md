@@ -3,7 +3,16 @@
 The private two-node kubeadm lab from [Post 1](https://dev.to/seanmancho/building-a-private-kubernetes-lab-on-aws-15kc), which explains the
 design. This page is the how-to. Run every command from the repo root.
 
-**Prerequisites:** an AWS account, AWS CLI v2 with credentials configured (the lab uses `us-east-1`; set `TF_VAR_region` to change it), OpenTofu ≥ 1.6 (the scripts call `tofu`; the `.tf` files also work with Terraform ≥ 1.5, whose `init` adds its own registry's hashes to `.terraform.lock.hcl`), OpenSSH (`ssh`, `ssh-keygen`) and `curl` (all preinstalled on macOS). The credentials need to manage EC2: everything the lab creates (instances, VPC networking, security groups, key pair) is an EC2 API, so `ec2:*` in the region, or the AWS managed policy `AmazonEC2FullAccess`, is enough. You don't need an existing SSH key: the lab creates its own. To use a different key, set `LAB_SSH_KEY=/absolute/path/to/key` before the first `lab-start.sh` (use an absolute path: the [rebuild commands](#rebuild-one-instance) run `tofu` from `infra/`): keep it set for every later command, `delete` included, because changing the key replaces all three instances, which wipes the cluster. Set `TF_VAR_region` before the first `start`: once the lab exists, `start` and `delete` use the region in the state, so to move a lab, delete it first. Keep it set in later shells anyway, because with no state to read (a lost state file) the scripts look only in that region or `us-east-1`, and can miss a lab that's still billing.
+**Prerequisites:**
+
+- An AWS account, and AWS CLI v2 with credentials configured. The credentials need to manage EC2: everything the lab creates (instances, VPC networking, security groups, key pair) is an EC2 API, so `ec2:*` in the region, or the AWS managed policy `AmazonEC2FullAccess`, is enough.
+- OpenTofu ≥ 1.6. The scripts call `tofu`; the `.tf` files also work with Terraform ≥ 1.5, whose `init` adds its own registry's hashes to `.terraform.lock.hcl`.
+- OpenSSH (`ssh`, `ssh-keygen`) and `curl`, all preinstalled on macOS.
+
+Options, each set before the first `start`:
+
+- **Region:** the lab uses `us-east-1`; set `TF_VAR_region` to change it. Once the lab exists, `start` and `delete` use the region in the state, so to move a lab, delete it first. Keep the variable set in later shells anyway: with no state to read (a lost state file), the scripts look only in that region or `us-east-1`, and can miss a lab that's still billing.
+- **SSH key:** you don't need one; the lab creates its own. To use a different key, set `LAB_SSH_KEY=/absolute/path/to/key` (absolute, because the [rebuild commands](#rebuild-one-instance) run `tofu` from `infra/`). Keep it set for every later command, `delete` included: changing the key replaces all three instances, which wipes the cluster.
 
 ## Architecture
 
@@ -46,7 +55,7 @@ Worth knowing when you read the code:
 
 - **Instances ignore changes to `ami` and `user_data`.** A new Ubuntu image or an edited `node.sh` never replaces a node behind your back; upgrades go through kubeadm. To apply an edited script on purpose, replace that instance ([Rebuild one instance](#rebuild-one-instance)). Until you do, every plan ends with a `boot_scripts_applied` warning naming the instance.
 - **`node.sh` stops short of `kubeadm init`.** Running it yourself is part of the practice.
-- **The lab's SSH config is generated, not hand-edited.** The edge gets a new public IP on every start, so `lab-start.sh` rewrites `infra/ssh_config` each run, with one `Host` block per node from the tofu outputs. Adding a node starts with one more entry in the `nodes` map in `kubernetes.tf`, plus its SG rules in `security.tf`. The config also reuses connections (`ControlMaster`), so after the first `ssh` to a node, further `ssh` and `scp` skip the handshake on every hop until the connection has been idle for 10 minutes. The reuse sockets go in `~/.ssh/k8s-lab-*`, because paths under `infra/` can exceed the Unix socket length limit; `stop` and `delete` close them, and otherwise they go after those 10 idle minutes.
+- **The lab's SSH config is generated, not edited manually.** The edge gets a new public IP on every start, so `lab-start.sh` rewrites `infra/ssh_config` each run, with one `Host` block per node from the tofu outputs. Adding a node starts with one more entry in the `nodes` map in `kubernetes.tf`, plus its SG rules in `security.tf`. The config also reuses connections (`ControlMaster`), so after the first `ssh` to a node, further `ssh` and `scp` skip the handshake on every hop until the connection has been idle for 10 minutes. The reuse sockets go in `~/.ssh/k8s-lab-*`, because paths under `infra/` can exceed the Unix socket length limit; `stop` and `delete` close them, and otherwise they go after those 10 idle minutes.
 - **Lab host keys live in `infra/known_hosts`**, never in your `~/.ssh/known_hosts`. A rebuild brings new host keys, so `lab-start.sh` drops the old ones when the instance IDs change, and clears the old worker host keys from the control plane's own `~/.ssh/known_hosts` too, so `ssh`/`scp k8s-worker` from there keep working. Any other host key change stops it with a warning.
 - **The Kubernetes version is set in `variables.tf`** (`k8s_minor` and `k8s_patch`, default 1.35.9). To change it, set `TF_VAR_k8s_patch` (and `TF_VAR_k8s_minor` for a new minor release) before the first `start`. Existing nodes ignore the change; they upgrade through kubeadm. Changing either value on an existing lab also makes every plan show the `boot_scripts_applied` warning for both nodes, because the version is part of the rendered `node.sh`.
 
@@ -68,7 +77,7 @@ This opens the lab console, a `cks-lab>` prompt that acts as your base terminal:
 | `stop` | Same as `lab-stop.sh` |
 | `delete` | Destroy the lab (section 7) |
 
-`start` on a fresh clone runs `tofu init`, then asks which public IP may SSH to the edge: it looks up your current one (`https://checkip.amazonaws.com`) and offers it as the default, so press Enter to accept it or type another single IPv4 address (behind a VPN or CGNAT, use the address your SSH traffic will come from). The edge's SG rule becomes that IP as a `/32`, refreshed every `start`. Then it runs `tofu apply`: **read the plan** and type `yes` (the first build shows `Plan: 40 to add`). It then starts the instances, writes `infra/ssh_config`, prints `Instances running.`, waits for each instance's first boot (a few minutes on a new lab) and prints `k8s-edge: ready`, `k8s-control-plane: ready`, `k8s-worker: ready` (or `ready, with warnings`, which `sudo cloud-init status --long` explains) and `Lab ready`. Run it at the start of every session. If SSH later times out, your public IP has probably changed (often a VPN): run `start` again to update the rule.
+`start` on a fresh clone runs `tofu init`, then asks which public IP may SSH to the edge: it looks up your current one (`https://checkip.amazonaws.com`) and offers it as the default, so press Enter to accept it or type another single IPv4 address (behind a VPN or CGNAT, use the address your SSH traffic will come from). The edge's SG rule becomes that IP as a `/32`, refreshed every `start`. Then it runs `tofu apply`: **read the plan** and type `yes` (the first build shows `Plan: 42 to add`). It then starts the instances, writes `infra/ssh_config`, prints `Instances running.`, waits for each instance's first boot (a few minutes on a new lab) and prints `k8s-edge: ready`, `k8s-control-plane: ready`, `k8s-worker: ready` (or `ready, with warnings`, which `sudo cloud-init status --long` explains) and `Lab ready`. Run it at the start of every session. If SSH later times out, your public IP has probably changed (often a VPN): run `start` again to update the rule.
 
 `start` brings up the machines, not the cluster. On a new lab it ends with your two ways to build it:
 
@@ -80,7 +89,7 @@ Lab ready, but there is no cluster yet. Two options:
 
 Both give the same cluster. Building it manually is recommended the first time; `init` suits rebuilds, or getting straight to a post's hardening. A stopped lab keeps its cluster, so later sessions need only `start`, which then ends with `Lab ready. lab.sh ssh control-plane opens a shell on the control plane, where kubectl runs.`
 
-`start`, `stop`, `status` and `delete` check AWS for instances tagged `Project=cks-lab` whenever the local state tracks no lab, and refuse to continue if they find any. They don't stop those instances: to stop the billing meanwhile, run `aws ec2 stop-instances` on the IDs the message prints. If they find none, `status` prints `No lab deployed.` and `stop` and `delete` print `No lab found (nothing deployed).` A lost or moved `infra/terraform.tfstate` therefore can't hide a lab that's still billing, or build a second one next to it.
+`start`, `stop`, `status` and `delete` check AWS for instances tagged `Project=cks-lab` whenever the local state tracks no lab, and refuse to continue if they find any. They don't stop those instances: to stop the billing meanwhile, run `aws ec2 stop-instances` on the IDs the message prints. If they find none, they print `No lab found (nothing deployed).` A lost or moved `infra/terraform.tfstate` therefore can't hide a lab that's still billing, or build a second one next to it.
 
 `ssh worker` in the console (or plain `ssh` with the generated config) goes laptop → edge → control plane → worker, because the worker only accepts SSH from the control plane. Every hop is made automatically (`ProxyJump` in `infra/ssh_config`) and your key file never leaves your laptop:
 
@@ -103,7 +112,7 @@ Both should print `status: done`, about 3 minutes after launch. `status: error` 
 
 ## 3. Initialize the control plane
 
-On `k8s-control-plane` (`lab.sh ssh control-plane`), write the kubeadm config file. The guide prefers a config file to flags, and later posts (audit logging, encryption at rest) add to this one:
+On `k8s-control-plane` (`lab.sh ssh control-plane`), write the kubeadm config file. The guide prefers a config file to flags. Keep it for reference: later posts change the API server through their `on-node.sh` ([`manifests/README.md`](../manifests/README.md)), not by editing this file:
 
 ```bash
 cat > kubeadm-config.yaml <<'EOF'
@@ -164,7 +173,7 @@ cilium status --wait
 
 ## 5. Join the worker
 
-On `k8s-worker`, run the `kubeadm join ...` command that `kubeadm init` printed, with `sudo`. It carries a bootstrap token, which is a secret valid for 24 hours, plus the CA certificate hash the worker uses to check it's talking to the right control plane. For a shorter exposure, or if you lost it or it expired, print a new one on the control plane with `sudo kubeadm token create --ttl 15m --print-join-command` and run that instead (`cluster-init.sh` always does this). Then, on the control plane:
+On `k8s-worker`, run the `kubeadm join ...` command that `kubeadm init` printed, with `sudo`. It carries a bootstrap token, which is a secret valid for 24 hours, plus the CA certificate hash the worker uses to check it's talking to the right control plane. For a shorter exposure, or if you lost it or it expired, print a new one on the control plane with `sudo kubeadm token create --ttl 15m --print-join-command` and run that instead (`cluster-init.sh` always does this, and deletes that token after the join). Once the worker has joined, no token is needed until the next node joins: `sudo kubeadm token list` shows any that are still valid, and `sudo kubeadm token delete <ID>` removes one. Then, on the control plane:
 
 ```bash
 cilium status --wait     # Cilium OK on 2/2 nodes
@@ -183,7 +192,7 @@ From Post 2, each post's files are in `manifests/NN-topic/`: on the control plan
 
 To bring a lab to the state before post NN in one go, run `./infra/scripts/replay.sh NN` from the repo root. It runs `init`, then those steps for every post folder numbered below NN. Without NN it replays every folder. The repo is cloned from GitHub at `main`, or at the branch or tag you pass as a second argument (`replay.sh 05 ep05`), so only pushed commits are replayed.
 
-The lab must be running, and you need a running ssh-agent (`eval "$(ssh-agent)"`); `replay.sh` adds the lab key to it, asking for the passphrase once. It deletes and re-clones `~/replay` on the control plane on each run, so do hand work in another clone. To replay from a fork, set `LAB_REPO_URL=https://github.com/YOU/k8s-hardening-lab.git`. Post 4 is a runbook that `replay.sh` can't do: see [`manifests/README.md`](../manifests/README.md).
+The lab must be running, and you need a running ssh-agent (`eval "$(ssh-agent)"`); `replay.sh` adds the lab key to it, asking for the passphrase once. It deletes and re-clones `~/replay` on the control plane on each run, so work manually in another clone. To replay from a fork, set `LAB_REPO_URL=https://github.com/YOU/k8s-hardening-lab.git`. Post 4 is a runbook that `replay.sh` can't do: see [`manifests/README.md`](../manifests/README.md).
 
 ## 7. Stop it, or destroy it
 
@@ -200,7 +209,7 @@ It stops the instances and waits until they've stopped. You now pay only for sto
 rm ~/.ssh/k8s-hardening-lab_ed25519 ~/.ssh/k8s-hardening-lab_ed25519.pub
 ```
 
-`delete` runs `tofu destroy`: **read the plan** (every resource, `40 to destroy`) and type `yes`. It then removes `infra/ssh_config` and `infra/known_hosts`. It needs the lab key's `.pub` (the variable check in `variables.tf` looks for it), so delete the key only afterwards; if you set `LAB_SSH_KEY`, delete that key instead. The state file lives in `infra/`, so always delete the lab before you move or delete the repo.
+`delete` runs `tofu destroy`: **read the plan** (every resource, `42 to destroy`) and type `yes`. It then removes `infra/ssh_config` and `infra/known_hosts`. It works even if the lab key is already gone (a throwaway key stands in); if you set `LAB_SSH_KEY`, delete that key instead. The state file lives in `infra/`, so always delete the lab before you move or delete the repo.
 
 ### Rebuild one instance
 
@@ -254,14 +263,14 @@ Each instance has its own security group, and together they allow exactly these 
 |---|---|
 | Laptop → edge | 22/tcp, from your IP `/32` only |
 | Edge → control plane | 22/tcp |
-| Control plane → worker | 22/tcp (the SSH hop), 10250/tcp (kubelet), Cilium (8472/udp VXLAN, 4240/tcp + ICMP health, 4244/tcp Hubble), NodePorts (30000–32767/tcp) |
+| Control plane → worker | 22/tcp (the SSH hop), 10250/tcp (kubelet), Cilium (8472/udp VXLAN, 4240/tcp + ICMP health, 4244/tcp Hubble, 51871/udp WireGuard for Post 8), NodePorts (30000–32767/tcp) |
 | Worker → control plane | 6443/tcp (API server), Cilium (same ports), NodePorts |
 | Edge → worker | Nothing |
 | Nodes → edge | Everything (the NAT path), routed on to the internet |
 
 The node rules follow the Kubernetes "Ports and Protocols" list and Cilium's firewall requirements. The worker can't reach the control plane's SSH, and nothing opens 6443 to the edge or beyond: `kubectl` runs on the control plane, so the API server is only ever reached from inside the VPC. The VPC's default security group has no rules.
 
-The edge masquerades the whole VPC CIDR and doesn't filter what it forwards, so nodes and pods can reach any internet host. That's deliberate for now: Post 5 tightens it.
+The edge masquerades the whole VPC CIDR and doesn't filter what it forwards, so nodes and pods can reach any internet host. That's an accepted risk for now: Post 5 tightens it.
 
 ### Instances
 
@@ -282,7 +291,7 @@ OpenTofu asks AWS which AZs in the region offer both instance types and uses the
 
 ### Verifying the host keys
 
-`ssh_config` accepts each lab host key on first use (`StrictHostKeyChecking accept-new`). To check them properly, compare what your laptop stored with what each instance printed to its console. cloud-init prints the fingerprints on first boot, so do this right after the first `lab-start.sh`:
+`ssh_config` accepts each lab host key on first use (`StrictHostKeyChecking accept-new`). To check them properly, compare what your laptop stored with what each instance printed to its console. cloud-init prints the fingerprints on first boot, so do this right after the first `start`:
 
 ```bash
 REGION=$(tofu -chdir=infra output -raw region)

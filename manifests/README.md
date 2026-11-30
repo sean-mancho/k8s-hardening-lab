@@ -11,17 +11,16 @@ The folders work on **any kubeadm cluster**, not just this lab: the scripts insi
 
 | Post | Folder | What it changes |
 |---|---|---|
-| 2 | `02-cis-baseline/` | kube-bench Job and binary checks (arrives with Post 2) |
+| 2 | [`02-cis-baseline/`](02-cis-baseline/) | kube-bench Jobs (pinned to `cis-2.0`) and a checksum check of the Kubernetes binaries |
 | 3 | `03-rbac/` | Roles, bindings, a CI ServiceAccount (arrives with Post 3) |
 | 4 | — | An upgrade, not manifests: `runbooks/04-kubeadm-upgrade.md` (arrives with Post 4) |
 | 5 | `05-netpol/` | Default-deny and egress NetworkPolicies, Ingress with TLS, metadata endpoint block |
 | 6 | `06-host/` | AppArmor and seccomp profiles, pods that use them |
-| 7 | `07-workloads/` | Pod Security Admission, encryption at rest, hardened `securityContext` |
-| 8 | `08-encryption/` | Cilium WireGuard, gVisor `RuntimeClass` |
-| 9–10 | `09-images/`, `10-admission/` | Image builds and scans; admission policies |
-| 11 | `11-audit/` | Audit policy and API server settings |
-| 12 | `12-falco/` | Falco values and rules |
-| 13 | `13-capstone/` | The capstone's attack and detection steps |
+| 7 | `07-workloads/` | Pod Security Admission, hardened `securityContext`, gVisor `RuntimeClass` |
+| 8 | `08-encryption/` | Encryption at rest for Secrets, Cilium WireGuard |
+| 9 | `09-supply-chain/` | Image builds and scans; admission policies |
+| 10 | `10-detection/` | Audit policy and API server settings; Falco values and rules |
+| 11 | `11-capstone/` | The capstone's attack and detection steps |
 
 Folders appear as their posts are published; the list may change with the series.
 
@@ -97,6 +96,12 @@ Rules every folder follows, so it stays portable and safe to rerun:
   (`cp -r node/. /`), so a folder works the same manually, from `replay.sh` or on another cluster. A
   step for one node type checks for itself, e.g. only where `/etc/kubernetes/manifests/kube-apiserver.yaml`
   exists (the control plane).
+- **A changed static pod is waited for.** An `on-node.sh` that edits a control plane manifest exits only
+  after the API server has restarted and `/readyz` answers, so `apply.sh` never runs against a restarting
+  API server.
+- **Static pod changes survive upgrades.** `kubeadm upgrade apply` rewrites the control plane manifests
+  from the cluster's kubeadm configuration, which drops flags added directly to them. So every such
+  `on-node.sh` is safe to rerun, and the upgrade runbook (Post 4) reruns them after the upgrade.
 - **Executable scripts.** Every `.sh` starts with `#!/usr/bin/env bash` and is committed executable
   (`git ls-files -s` shows `100755`; fix with `git update-index --chmod=+x`). `replay.sh` runs them as
   `./apply.sh` too, so it stops on one that isn't.
