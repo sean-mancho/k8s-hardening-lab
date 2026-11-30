@@ -57,11 +57,17 @@ retry 60 10 apt_get update || { echo "apt-get update kept failing for 10 min" >&
 # ships all four (the egress check above already needs curl), so this makes the dependency explicit
 apt_get install -y ca-certificates curl gpg git
 
-# Kubernetes repo for one minor release
+# Kubernetes repo for one minor release. The repo key is checked against a pinned fingerprint
+# (the same key signs every minor release), so a swapped key fails the boot instead of being
+# trusted. If the project rotates its key, check the new one and update the pin
 REPO=https://pkgs.k8s.io/core:/stable:/v${k8s_minor}/deb
+K8S_KEY_FPR=DE15B14486CD377B9E876E1A234654DA9A296436
+# shellcheck disable=SC2174 # one level: /etc/apt exists
 mkdir -p -m 755 /etc/apt/keyrings
 retry 5 3 curl -fsSLo /tmp/k8s-release.key "$REPO/Release.key" ||
   { echo "Couldn't download the Kubernetes repo key" >&2; exit 1; }
+gpg --show-keys --with-colons /tmp/k8s-release.key | grep -q "^fpr:.*:$K8S_KEY_FPR:$" ||
+  { echo "The Kubernetes repo key isn't $K8S_KEY_FPR" >&2; exit 1; }
 gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg /tmp/k8s-release.key
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] $REPO/ /" > /etc/apt/sources.list.d/kubernetes.list
 
